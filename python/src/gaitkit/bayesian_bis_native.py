@@ -302,11 +302,13 @@ class BayesianBisNativeGaitDetector(BayesianBisGaitDetector):
         ap = getattr(self, "_ap_axis", 0)
         direction = getattr(self, "_direction", 1)
 
-        lar = np.empty(n, dtype=np.float64)
-        rar = np.empty(n, dtype=np.float64)
+        lar = np.zeros(n, dtype=np.float64)
+        rar = np.zeros(n, dtype=np.float64)
 
         for i, f in enumerate(af):
             lp = f.landmark_positions
+            if not lp:
+                continue
             lh = lp.get("left_hip", (0.5, 0, 0))
             rh = lp.get("right_hip", (0.5, 0, 0))
             px = (lh[ap] + rh[ap]) / 2.0
