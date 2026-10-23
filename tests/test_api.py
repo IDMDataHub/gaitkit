@@ -17,8 +17,10 @@ class TestListMethods(unittest.TestCase):
         self.assertIn("bike", methods)
         self.assertEqual(methods[0], "bike")
 
-    def test_all_ten_methods(self):
-        self.assertEqual(len(gaitkit.list_methods()), 10)
+    def test_all_eleven_methods(self):
+        methods = gaitkit.list_methods()
+        self.assertEqual(len(methods), 11)
+        self.assertIn("bike2", methods)
 
 
 class TestListExamples(unittest.TestCase):

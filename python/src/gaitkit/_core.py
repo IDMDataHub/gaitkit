@@ -19,7 +19,7 @@ _METHOD_ALIASES = {
 }
 
 _ALL_METHODS = [
-    "bike", "zeni", "oconnor", "hreljac", "mickelborough",
+    "bike", "bike2", "zeni", "oconnor", "hreljac", "mickelborough",
     "ghoussayni", "vancanneyt", "dgei", "intellevent", "deepevent",
 ]
 
@@ -296,6 +296,7 @@ def _make_detector(method: str, fps: float, *, auto_install_deps: bool = True):
 
     _python_map = {
         "bayesian_bis": ("gaitkit.detectors.bayesian_bis",   "BayesianBisGaitDetector"),
+        "bike2":        ("gaitkit.detectors.bike2",          "BIKE2Detector"),
         "zeni":         ("gaitkit.detectors.zeni_detector",   "ZeniDetector"),
         "oconnor":      ("gaitkit.detectors.oconnor_detector","OConnorDetector"),
         "hreljac":      ("gaitkit.detectors.hreljac_detector","HreljacDetector"),
