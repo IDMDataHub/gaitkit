@@ -37,9 +37,9 @@ def detect_axes(angle_frames):
         Index of the anteroposterior (progression) axis (0, 1, or 2).
         This is the axis with the largest range for ankle trajectory.
     vertical_axis : int
-        Index of the vertical axis (0, 1, or 2).
-        Defaults to Z (index 2); falls back to the axis with the smallest
-        range among the non-AP axes.
+        Index of the vertical axis (0, 1, or 2), inferred from anatomy (knee
+        above ankle; otherwise equal left/right heel height). Falls back to Z
+        (or the smaller-range non-AP axis when Z is AP) without landmark cues.
     """
     if not angle_frames:
         return 1, 2  # default: Y=AP, Z=vertical
@@ -62,16 +62,61 @@ def detect_axes(angle_frames):
     # AP axis = largest range (walking direction has biggest displacement)
     ap_axis = int(np.argmax(ranges))
 
-    # Vertical axis = typically Z (index 2), confirmed by having smallest range
-    # and characteristic double-bump oscillation pattern
+    # Vertical axis: inferred from anatomy so that Y-up and Z-up lab
+    # conventions are both handled (see _detect_vertical_axis)
     remaining = [i for i in range(3) if i != ap_axis]
-    # Vertical usually has smaller range than mediolateral for walking
-    vertical_axis = 2  # default Z
-    if 2 == ap_axis:
-        # If Z has largest range (unusual), pick the axis with smaller range
-        vertical_axis = remaining[int(np.argmin([ranges[i] for i in remaining]))]
+    vertical_axis = _detect_vertical_axis(angle_frames, remaining)
+    if vertical_axis is None:
+        # No landmark cue: previous behaviour (Z, or the smaller-range
+        # non-AP axis when Z is the progression axis)
+        vertical_axis = 2
+        if 2 == ap_axis:
+            vertical_axis = remaining[int(np.argmin([ranges[i] for i in remaining]))]
 
     return ap_axis, vertical_axis
+
+
+def _mean_landmark(angle_frames, name):
+    """Mean position of a landmark over frames, or None if absent."""
+    pts = []
+    for af in angle_frames:
+        lp = _landmark_positions(af)
+        if lp and name in lp:
+            pos = lp[name]
+            if pos is not None and tuple(pos) != (0.0, 0.0, 0.0):
+                pts.append(pos)
+    if len(pts) < 10:
+        return None
+    return np.nanmean(np.asarray(pts, dtype=float), axis=0)
+
+
+def _detect_vertical_axis(angle_frames, candidates):
+    """Pick the vertical axis among the two non-progression ``candidates``.
+
+    1. The knee lies ~0.4 m above the ankle along the vertical axis but only a
+       few centimetres away along the mediolateral axis.
+    2. Without knees: left and right heels share the same mean height, whereas
+       they are separated by the step width along the mediolateral axis.
+
+    Returns None when neither cue is available or decisive.
+    """
+    for upper, lower in (("left_knee", "left_ankle"), ("right_knee", "right_ankle")):
+        k = _mean_landmark(angle_frames, upper)
+        a = _mean_landmark(angle_frames, lower)
+        if k is not None and a is not None:
+            off = [abs(k[i] - a[i]) for i in candidates]
+            if max(off) > 1e-9 and min(off) < 0.5 * max(off):
+                return candidates[int(np.argmax(off))]
+    lh = _mean_landmark(angle_frames, "left_heel")
+    rh = _mean_landmark(angle_frames, "right_heel")
+    if lh is None or rh is None:
+        lh = _mean_landmark(angle_frames, "left_ankle")
+        rh = _mean_landmark(angle_frames, "right_ankle")
+    if lh is not None and rh is not None:
+        sep = [abs(lh[i] - rh[i]) for i in candidates]
+        if max(sep) > 1e-9 and min(sep) < 0.6 * max(sep):
+            return candidates[int(np.argmin(sep))]
+    return None
 
 
 def _direction_score_acceleration(angle_frames, ap_axis, direction, fps,

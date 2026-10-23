@@ -32,6 +32,8 @@ class TestC3DBenchmarkRegression(unittest.TestCase):
     _TOLERANCE_MS = 50.0
 
     # Reference values and thresholds for BIKE (50 ms tolerance).
+    # Fukuchi and figshare PD files are Y-up: values updated after the
+    # anatomy-based vertical-axis detection fix (axis_utils.detect_axes).
     _CASES = {
         "vanderzee_p10_trial3.c3d": {
             "extractor": VanderzeeExtractor,
@@ -43,36 +45,38 @@ class TestC3DBenchmarkRegression(unittest.TestCase):
         "fukuchi_WBDS42walkT03.c3d": {
             "extractor": FukuchiExtractor,
             "expected_hs_f1": 0.913,
-            "expected_to_f1": 0.957,
+            "expected_to_f1": 1.000,
             "min_hs_f1": 0.86,
             "min_to_f1": 0.84,
         },
         "fukuchi_WBDS19walkT01.c3d": {
             "extractor": FukuchiExtractor,
-            "expected_hs_f1": 0.968,
-            "expected_to_f1": 0.903,
+            "expected_hs_f1": 1.000,
+            "expected_to_f1": 0.935,
             "min_hs_f1": 0.92,
             "min_to_f1": 0.72,
         },
         "figshare_pd_SUB07_off_walk_7.c3d": {
             "extractor": FigsharePDExtractor,
             "expected_hs_f1": 0.857,
-            "expected_to_f1": 0.793,
+            "expected_to_f1": 0.897,
             "min_hs_f1": 0.81,
             "min_to_f1": 0.74,
         },
         "figshare_pd_SUB01_off_walk_12b.c3d": {
             "extractor": FigsharePDExtractor,
             "expected_hs_f1": 0.957,
-            "expected_to_f1": 0.917,
+            "expected_to_f1": 1.000,
             "min_hs_f1": 0.91,
             "min_to_f1": 0.87,
         },
         "figshare_pd_SUB05_off_walk_8.c3d": {
             "extractor": FigsharePDExtractor,
-            "expected_hs_f1": 1.000,
+            "expected_hs_f1": 0.947,
             "expected_to_f1": 1.000,
-            "min_hs_f1": 0.95,
+            # min lowered from 0.95: one HS lost after the vertical-axis fix
+            # (this Y-up file was previously scored with Z, the mediolateral axis)
+            "min_hs_f1": 0.90,
             "min_to_f1": 0.78,
         },
     }

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sys
 import unittest
+
+import numpy as np
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +46,35 @@ class TestAxisUtils(unittest.TestCase):
                           "right_hip": (0.0, float(i), 0.0)}) for i in range(25)]
         score = au._direction_score_acceleration(frames, ap_axis=1, direction=1, fps=0)
         self.assertIsInstance(score, float)
+
+    def _walk(self, vert_axis, ml_axis, ap_axis=0, n=60):
+        frames = []
+        for i in range(n):
+            def pos(ap, ml, up):
+                v = [0.0, 0.0, 0.0]; v[ap_axis] = ap; v[ml_axis] = ml; v[vert_axis] = up
+                return tuple(v)
+            x = 10.0 * i
+            frames.append({"landmark_positions": {
+                "left_ankle": pos(x + 30 * np.sin(i / 5), -90.0, 80.0 + 20 * np.sin(i / 3)),
+                "right_ankle": pos(x - 30 * np.sin(i / 5), 90.0, 80.0 + 20 * np.cos(i / 3)),
+                "left_knee": pos(x, -80.0, 480.0), "right_knee": pos(x, 80.0, 480.0),
+                "left_heel": pos(x - 50, -95.0, 40.0 + 30 * abs(np.sin(i / 3))),
+                "right_heel": pos(x - 50, 95.0, 40.0 + 30 * abs(np.cos(i / 3))),
+            }})
+        return frames
+
+    def test_vertical_axis_z_up_unchanged(self):
+        self.assertEqual(au.detect_axes(self._walk(vert_axis=2, ml_axis=1)), (0, 2))
+
+    def test_vertical_axis_y_up_detected(self):
+        # e.g. Fukuchi / figshare PD exports: X = progression, Y = up, Z = mediolateral
+        self.assertEqual(au.detect_axes(self._walk(vert_axis=1, ml_axis=2)), (0, 1))
+
+    def test_vertical_axis_heel_fallback_without_knees(self):
+        frames = self._walk(vert_axis=1, ml_axis=2)
+        for f in frames:
+            f["landmark_positions"].pop("left_knee"); f["landmark_positions"].pop("right_knee")
+        self.assertEqual(au.detect_axes(frames), (0, 1))
 
 
 if __name__ == "__main__":
