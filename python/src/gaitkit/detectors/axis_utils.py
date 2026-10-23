@@ -50,7 +50,7 @@ def detect_axes(angle_frames):
         lp = _landmark_positions(af)
         if lp and "left_ankle" in lp:
             pos = lp["left_ankle"]
-            if pos != (0.0, 0.0, 0.0):
+            if pos != (0.0, 0.0, 0.0) and _plausible(pos):
                 positions.append(pos)
 
     if len(positions) < 10:
@@ -76,18 +76,30 @@ def detect_axes(angle_frames):
     return ap_axis, vertical_axis
 
 
+_MAX_PLAUSIBLE_COORD = 1e5  # mm; larger values are missing-marker codes, not positions
+
+
+def _plausible(pos):
+    """True if every coordinate is finite and within a plausible lab volume."""
+    try:
+        arr = np.asarray(pos, dtype=float)
+    except (TypeError, ValueError):
+        return False
+    return bool(np.all(np.isfinite(arr)) and np.all(np.abs(arr) < _MAX_PLAUSIBLE_COORD))
+
+
 def _mean_landmark(angle_frames, name):
-    """Mean position of a landmark over frames, or None if absent."""
+    """Median position of a landmark over frames, or None if absent."""
     pts = []
     for af in angle_frames:
         lp = _landmark_positions(af)
         if lp and name in lp:
             pos = lp[name]
-            if pos is not None and tuple(pos) != (0.0, 0.0, 0.0):
+            if pos is not None and tuple(pos) != (0.0, 0.0, 0.0) and _plausible(pos):
                 pts.append(pos)
     if len(pts) < 10:
         return None
-    return np.nanmean(np.asarray(pts, dtype=float), axis=0)
+    return np.median(np.asarray(pts, dtype=float), axis=0)
 
 
 def _detect_vertical_axis(angle_frames, candidates):
@@ -210,10 +222,47 @@ def _direction_score_acceleration(angle_frames, ap_axis, direction, fps,
     return score / max(count, 1)
 
 
+def _direction_from_foot_orientation(angle_frames, ap_axis, min_offset_mm=20.0):
+    """Walking direction from the heel-to-toe vector along the AP axis.
+
+    Returns +1 / -1 when both feet agree and the median heel-to-toe offset
+    exceeds ``min_offset_mm``; None when heel/toe markers are missing or the
+    cue is ambiguous.
+    """
+    signs = []
+    for side in ("left", "right"):
+        diffs = []
+        for af in angle_frames:
+            lp = _landmark_positions(af)
+            if not lp:
+                continue
+            heel = lp.get(f"{side}_heel")
+            toe = lp.get(f"{side}_toe") or lp.get(f"{side}_foot_index")
+            if heel is None or toe is None:
+                continue
+            if tuple(heel) == (0.0, 0.0, 0.0) or tuple(toe) == (0.0, 0.0, 0.0):
+                continue
+            if not (_plausible(heel) and _plausible(toe)):
+                continue
+            diffs.append(toe[ap_axis] - heel[ap_axis])
+        if len(diffs) >= 10:
+            med = float(np.nanmedian(diffs))
+            if np.isfinite(med) and abs(med) >= min_offset_mm:
+                signs.append(1 if med > 0 else -1)
+    if signs and all(s == signs[0] for s in signs):
+        return signs[0]
+    return None
+
+
 def detect_walking_direction(angle_frames, ap_axis=None, fps=None):
     """Detect the walking direction sign along the AP axis.
 
-    Uses a two-tier strategy:
+    Strategies, in order:
+
+    0. **Foot orientation** -- the toe lies in front of the heel in the
+       walking direction; valid overground and on treadmills (where net
+       displacement and pelvis travel are near zero).  Used when heel and
+       toe markers are available on both feet and agree.
 
     1. **Acceleration asymmetry** (v3.6) -- Compare the sharpness of
        ankle AP position maxima versus minima.  At heel strike, the
@@ -251,6 +300,12 @@ def detect_walking_direction(angle_frames, ap_axis=None, fps=None):
     if fps is None:
         fps = 100.0
 
+    # --- Strategy 0: Foot orientation (overground and treadmill) ---
+    # The toe lies in front of the heel in the walking direction.
+    foot_sign = _direction_from_foot_orientation(angle_frames, ap_axis)
+    if foot_sign is not None:
+        return foot_sign
+
     # --- Strategy 1: Net displacement (robust for overground walking) ---
     # For overground walking, the net displacement is unambiguous.
     # Only fall back to acceleration asymmetry for treadmill-like data.
@@ -259,7 +314,7 @@ def detect_walking_direction(angle_frames, ap_axis=None, fps=None):
         lp = _landmark_positions(af)
         if lp and "left_ankle" in lp:
             pos = lp["left_ankle"]
-            if pos != (0.0, 0.0, 0.0):
+            if pos != (0.0, 0.0, 0.0) and _plausible(pos):
                 positions.append(pos[ap_axis])
 
     if len(positions) >= 10:

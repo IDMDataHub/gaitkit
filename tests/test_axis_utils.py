@@ -76,6 +76,29 @@ class TestAxisUtils(unittest.TestCase):
             f["landmark_positions"].pop("left_knee"); f["landmark_positions"].pop("right_knee")
         self.assertEqual(au.detect_axes(frames), (0, 1))
 
+    def _treadmill(self, forward_sign, n=200, with_toe=True):
+        """Feet oscillate around a static pelvis (no net displacement); toe ahead of heel."""
+        frames = []
+        for i in range(n):
+            ph = 2 * np.pi * i / 100.0
+            lp = {"left_hip": (0.0, -90.0, 900.0), "right_hip": (0.0, 90.0, 900.0)}
+            for side, sgn, off in (("left", -1, 0.0), ("right", 1, np.pi)):
+                x = 300.0 * np.sin(ph + off)
+                lp[f"{side}_ankle"] = (x, sgn * 90.0, 80.0)
+                lp[f"{side}_heel"] = (x - forward_sign * 60.0, sgn * 95.0, 40.0)
+                if with_toe:
+                    lp[f"{side}_toe"] = (x + forward_sign * 150.0, sgn * 95.0, 30.0)
+                lp[f"{side}_knee"] = (x * 0.5, sgn * 80.0, 480.0)
+            frames.append({"landmark_positions": lp})
+        return frames
+
+    def test_direction_from_foot_orientation_on_treadmill(self):
+        self.assertEqual(au.detect_walking_direction(self._treadmill(+1), ap_axis=0, fps=100.0), 1)
+        self.assertEqual(au.detect_walking_direction(self._treadmill(-1), ap_axis=0, fps=100.0), -1)
+
+    def test_foot_orientation_needs_heel_and_toe(self):
+        self.assertIsNone(au._direction_from_foot_orientation(self._treadmill(-1, with_toe=False), 0))
+
 
 if __name__ == "__main__":
     unittest.main()
