@@ -17,10 +17,10 @@ class TestListMethods(unittest.TestCase):
         self.assertIn("bike", methods)
         self.assertEqual(methods[0], "bike")
 
-    def test_all_eleven_methods(self):
+    def test_all_ten_methods(self):
         methods = gaitkit.list_methods()
-        self.assertEqual(len(methods), 11)
-        self.assertIn("bike2", methods)
+        self.assertEqual(len(methods), 10)
+        self.assertNotIn("bike2", methods)          # accepted as an alias of "bike"
 
 
 class TestListExamples(unittest.TestCase):
@@ -54,7 +54,7 @@ class TestDetect(unittest.TestCase):
     def test_bike_default(self):
         result = gaitkit.detect(self.trial)
         self.assertIsInstance(result, gaitkit.GaitResult)
-        self.assertEqual(result.method, "bayesian_bis")
+        self.assertEqual(result.method, "bike")
         self.assertGreater(len(result.left_hs) + len(result.right_hs), 0)
 
     def test_zeni(self):

@@ -1,4 +1,4 @@
-"""Tests for the BIKE v2 detector (method "bike2")."""
+"""Tests for the current BIKE detector (method "bike", alias "bike2"; module detectors/bike2.py)."""
 
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ def _f1(det, gt, tol):
 
 class TestBike2(unittest.TestCase):
     def test_registered(self):
-        self.assertIn("bike2", gaitkit.list_methods())
+        self.assertIn("bike", gaitkit.list_methods())
+        self.assertEqual(gaitkit.list_methods()[0], "bike")
 
     def test_removed_features_are_absent(self):
         removed = {"R_toe", "R_knee", "delta_omega", "heel_vert_vel", "knee_angle_vel"}

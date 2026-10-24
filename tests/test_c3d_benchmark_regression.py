@@ -98,7 +98,7 @@ class TestC3DBenchmarkRegression(unittest.TestCase):
                     "n_frames": extracted.n_frames,
                 }
 
-                result = gaitkit.detect(trial, method="bike")
+                result = gaitkit.detect(trial, method="bayesian_bis")   # pinned outputs of BIKE v1.4.9
                 hs_detected = sorted(
                     [e["frame"] for e in result.left_hs] +
                     [e["frame"] for e in result.right_hs]

@@ -44,7 +44,7 @@ class TestLegacyCompatibility(unittest.TestCase):
         self.assertIn("heel_strikes", payload)
         self.assertIn("toe_offs", payload)
         self.assertIn("cycles", payload)
-        self.assertEqual(payload["meta"]["detector"], "bayesian_bis")
+        self.assertEqual(payload["meta"]["detector"], "bike")
 
         with tempfile.TemporaryDirectory(prefix="gaitkit_test_") as tmp:
             prefix = Path(tmp) / "trial01"
@@ -53,7 +53,7 @@ class TestLegacyCompatibility(unittest.TestCase):
             self.assertTrue(Path(paths["csv_events"]).exists())
             self.assertTrue(Path(paths["csv_cycles"]).exists())
             data = json.loads(Path(paths["json"]).read_text(encoding="utf-8"))
-            self.assertEqual(data["meta"]["detector"], "bayesian_bis")
+            self.assertEqual(data["meta"]["detector"], "bike")
 
     def test_detect_events_structured_accepts_myogait_payload_path(self):
         payload = {
@@ -80,14 +80,14 @@ class TestLegacyCompatibility(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="gaitkit_test_") as tmp:
             p = Path(tmp) / "myogait_input.json"
             p.write_text(json.dumps(payload), encoding="utf-8")
-            out = gaitkit.detect_events_structured("bike", str(p), fps=100.0)
+            out = gaitkit.detect_events_structured("bayesian_bis", str(p), fps=100.0)
         self.assertIn("meta", out)
         self.assertIn("heel_strikes", out)
         self.assertIn("toe_offs", out)
 
     def test_export_detection_supports_myogait_events_format(self):
         trial = gaitkit.load_example("healthy")
-        payload = gaitkit.detect_events_structured("bike", trial["angle_frames"], trial["fps"])
+        payload = gaitkit.detect_events_structured("bayesian_bis", trial["angle_frames"], trial["fps"])
         with tempfile.TemporaryDirectory(prefix="gaitkit_test_") as tmp:
             prefix = Path(tmp) / "trial01"
             paths = gaitkit.export_detection(payload, prefix, formats=("myogait",))
@@ -106,7 +106,7 @@ class TestExampleBikeRegression(unittest.TestCase):
         for example_name, exp in expected.items():
             with self.subTest(example=example_name):
                 trial = gaitkit.load_example(example_name)
-                result = gaitkit.detect(trial, method="bike")
+                result = gaitkit.detect(trial, method="bayesian_bis")   # pinned outputs of BIKE v1.4.9
                 got = {
                     "fps": trial.get("fps"),
                     "n_frames": trial.get("n_frames", len(trial["angle_frames"])),

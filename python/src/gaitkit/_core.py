@@ -13,13 +13,13 @@ logger = logging.getLogger(__name__)
 
 # ── Method name mapping ──────────────────────────────────────────────
 _METHOD_ALIASES = {
-    "bike": "bayesian_bis",
+    "bike2": "bike",                 # current BIKE is detectors/bike2.py; v1.4.9 remains available as "bayesian_bis"
     "bayesian": "bayesian_bis",
     "bis": "bayesian_bis",
 }
 
 _ALL_METHODS = [
-    "bike", "bike2", "zeni", "oconnor", "hreljac", "mickelborough",
+    "bike", "zeni", "oconnor", "hreljac", "mickelborough",
     "ghoussayni", "vancanneyt", "dgei", "intellevent", "deepevent",
 ]
 
@@ -296,7 +296,7 @@ def _make_detector(method: str, fps: float, *, auto_install_deps: bool = True):
 
     _python_map = {
         "bayesian_bis": ("gaitkit.detectors.bayesian_bis",   "BayesianBisGaitDetector"),
-        "bike2":        ("gaitkit.detectors.bike2",          "BIKE2Detector"),
+        "bike":         ("gaitkit.detectors.bike2",          "BIKE2Detector"),
         "zeni":         ("gaitkit.detectors.zeni_detector",   "ZeniDetector"),
         "oconnor":      ("gaitkit.detectors.oconnor_detector","OConnorDetector"),
         "hreljac":      ("gaitkit.detectors.hreljac_detector","HreljacDetector"),
