@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (1.5.0)
+## 1.5.0 (2026-10-24)
 
 ### Changed
 - `method="bike"` (default) is now the current BIKE (`detectors/bike2.py`);

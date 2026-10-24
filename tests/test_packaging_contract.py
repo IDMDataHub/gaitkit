@@ -14,8 +14,8 @@ class TestPackagingContract(unittest.TestCase):
         pyproject = (PROJECT_ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8")
         init_py = (PROJECT_ROOT / "python" / "src" / "gaitkit" / "__init__.py").read_text(encoding="utf-8")
 
-        self.assertIn('version = "1.4.9"', pyproject)
-        self.assertIn('__version__ = "1.4.9"', init_py)
+        self.assertIn('version = "1.5.0"', pyproject)
+        self.assertIn('__version__ = "1.5.0"', init_py)
 
     def test_h5_not_in_python_package_payload(self):
         pyproject = (PROJECT_ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8")
