@@ -135,6 +135,9 @@ class GaitCycle:
     stance_percentage: Optional[float]
 
 
+_SESSION_CACHE = {}
+
+
 class IntellEventDetector:
     """
     IntellEvent detector based on bidirectional LSTM models.
@@ -184,6 +187,18 @@ class IntellEventDetector:
         self.fo_session = self._load_onnx_session(fo_path, "FO")
 
     def _load_onnx_session(self, model_path: Path, model_name: str):
+        """ONNX session for ``model_path``, created once per process and reused: gaitkit.detect builds a
+        new detector for every call, and creating the sessions dominated the run time (and, with GPU
+        execution providers, forced a graph compilation on every trial)."""
+        st = model_path.stat() if model_path.exists() else None
+        key = (str(model_path.resolve()), st.st_mtime_ns if st else 0, st.st_size if st else 0)
+        sess = _SESSION_CACHE.get(key)
+        if sess is None:
+            sess = self._load_onnx_session_uncached(model_path, model_name)
+            _SESSION_CACHE[key] = sess
+        return sess
+
+    def _load_onnx_session_uncached(self, model_path: Path, model_name: str):
         """Load one ONNX session with actionable diagnostics on failure."""
         if _looks_like_lfs_pointer(model_path):
             model_file = model_path.name

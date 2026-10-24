@@ -31,6 +31,10 @@
   C3D exports) are interpolated before detection; they had corrupted the
   Stage-1 limb-crossing signal.
 
+### Performance
+- IntellEvent: ONNX sessions are created once per process and reused
+  (previously recreated at every `detect` call).
+
 ## 1.4.9 (2026-03-20)
 
 ### Fixed
