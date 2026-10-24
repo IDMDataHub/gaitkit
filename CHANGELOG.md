@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased (1.5.0)
+
+### Changed
+- `method="bike"` (default) is now the current BIKE (`detectors/bike2.py`);
+  `"bike2"` is an alias. BIKE v1.4.9 remains available as
+  `method="bayesian_bis"` for reproducibility of earlier results.
+- BIKE: components without measurable effect in a development-dataset
+  ablation removed (ratio features R_toe, R_knee, delta_omega; heel and knee
+  velocity terms; per-feature temporal offsets; gap events) and the
+  low-frame-rate timing compensation, which shifted events in the wrong
+  direction, removed (`time = frame / fps`).
+- BIKE: HS ankle-velocity prior mean -0.8 -> -1.27 (median at contact over
+  the development datasets).
+- BIKE: below 25 fps the kinematics are cubic-spline resampled to 200 Hz;
+  events are returned with sub-frame times.
+- BIKE: the knee-angle terms (HS, TO) and the TO ankle-toe velocity term
+  use the better of the absolute prior and a per-trial normalised prior
+  ((x - P5) / (P95 - P5)), so that reduced knee flexion in video
+  kinematics and low foot velocities in very slow walking no longer delay
+  or advance events.
+
+### Fixed
+- Vertical axis inferred from anatomy instead of assuming Z (Y-up
+  laboratories: every vertical signal, including the IntellEvent input, had
+  been read on the medio-lateral axis).
+- Walking direction detected from foot orientation (toe ahead of heel),
+  which also handles treadmill trials; missing-marker codes rejected.
+- BIKE: missing landmark samples (None, NaN or the (0, 0, 0) code of raw
+  C3D exports) are interpolated before detection; they had corrupted the
+  Stage-1 limb-crossing signal.
+
 ## 1.4.9 (2026-03-20)
 
 ### Fixed
