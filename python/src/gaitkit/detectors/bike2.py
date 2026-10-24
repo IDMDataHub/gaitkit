@@ -31,16 +31,14 @@ Changed
   - missing landmark samples, including the (0, 0, 0) code of raw C3D
     exports, are filled by linear interpolation before detection (they were
     read as positions and corrupted the Stage-1 crossings);
-  - the knee-angle term (HS, TO) and the TO ankle-toe AP velocity term are
-    scored as the better of the absolute prior and a per-trial normalised
-    prior (feature mapped to (x - P5) / (P95 - P5) of the trial and side). Video pose estimation reduces knee flexion
+  - the knee-angle term is scored as the better of the absolute prior and a
+    per-trial normalised prior (knee angle mapped to (x - P5) / (P95 - P5)
+    of the trial and side). Video pose estimation reduces knee flexion
     (about 22 deg instead of 42 deg at toe-off), so the absolute prior was
     reached late or never; marker data keep the absolute behaviour. The
     normalised means are the medians at the reference events of the
     development datasets; the widths are the absolute widths divided by the
-    median per-trial feature range (knee 53 deg). The ankle-toe velocity is
-    speed dependent: at very slow walking its value at toe-off is near 0
-    instead of -3, which made toe-offs up to 60 ms early.
+    median knee range (53 deg).
 
 Author: Frederic Fer (f.fer@institut-myologie.org)
 Affiliation: Myodata, Institut de Myologie, Paris, France
@@ -70,11 +68,9 @@ TO_PRIORS_V2 = {
     'ankle_toe_ap_vel': GaussianPrior(mu=-3.0, sigma=2.5, weight=2.0),
 }
 
-# normalised priors of the absolute-or-normalised terms (development datasets)
-NORM_PRIORS = {
-    ('HS', 'knee_angle'): GaussianPrior(mu=0.028, sigma=0.150, weight=1.0),
-    ('TO', 'knee_angle'): GaussianPrior(mu=0.707, sigma=0.187, weight=1.0),
-    ('TO', 'ankle_toe_ap_vel'): GaussianPrior(mu=0.011, sigma=0.992, weight=2.0),
+KNEE_NORM_PRIORS = {
+    'HS': GaussianPrior(mu=0.028, sigma=0.150, weight=1.0),
+    'TO': GaussianPrior(mu=0.707, sigma=0.187, weight=1.0),
 }
 
 _ANGLE_FIELDS = ("left_hip_angle", "right_hip_angle", "left_knee_angle",
@@ -196,16 +192,15 @@ class BIKE2Detector(BayesianBisGaitDetector):
         return super()._extract_and_smooth(filled)
 
     @staticmethod
-    def _either_term(features_side, name, s, e, absolute, normalised):
-        """max(absolute log-prior, per-trial normalised log-prior) of one feature."""
-        a = np.asarray(features_side[name], dtype=float)
-        key = "_p5_range_" + name
-        if key not in features_side:
-            ok = np.isfinite(a)
-            lo, hi = np.percentile(a[ok], [5, 95]) if ok.sum() >= 10 else (0.0, 1.0)
-            features_side[key] = (float(lo), float(max(hi - lo, 1e-9)))
-        lo, rng = features_side[key]
-        x = a[s:e]
+    def _knee_term(features_side, s, e, absolute, normalised):
+        """max(absolute log-prior, per-trial normalised log-prior) of the knee angle."""
+        knee = np.asarray(features_side["knee_angle"], dtype=float)
+        if "_knee_p5_range" not in features_side:
+            ok = np.isfinite(knee)
+            lo, hi = np.percentile(knee[ok], [5, 95]) if ok.sum() >= 10 else (0.0, 1.0)
+            features_side["_knee_p5_range"] = (float(lo), float(max(hi - lo, 1e-9)))
+        lo, rng = features_side["_knee_p5_range"]
+        x = knee[s:e]
         return np.maximum(absolute.log_prob_array(x), normalised.log_prob_array((x - lo) / rng))
 
     def _compute_log_likelihood_hs_array(self, features_side, start, end):
@@ -216,7 +211,7 @@ class BIKE2Detector(BayesianBisGaitDetector):
         ll += HS_PRIORS_V2["ankle_ap_vel"].log_prob_array(f["ankle_ap_vel"][s:e])
         if f["has_heel"]:
             ll += HS_PRIORS_V2["heel_vert"].log_prob_array(f["heel_vert"][s:e])
-        ll += self._either_term(f, "knee_angle", s, e, HS_PRIORS_V2["knee_angle"], NORM_PRIORS[("HS", "knee_angle")])
+        ll += self._knee_term(f, s, e, HS_PRIORS_V2["knee_angle"], KNEE_NORM_PRIORS["HS"])
         return ll
 
     def _compute_log_likelihood_to_array(self, features_side, start, end):
@@ -228,10 +223,9 @@ class BIKE2Detector(BayesianBisGaitDetector):
         if f["has_toe"]:
             ll += TO_PRIORS_V2["toe_vert"].log_prob_array(f["toe_vert"][s:e])
             ll += TO_PRIORS_V2["toe_vert_vel"].log_prob_array(f["toe_vert_vel"][s:e])
-        ll += self._either_term(f, "knee_angle", s, e, TO_PRIORS_V2["knee_angle"], NORM_PRIORS[("TO", "knee_angle")])
+        ll += self._knee_term(f, s, e, TO_PRIORS_V2["knee_angle"], KNEE_NORM_PRIORS["TO"])
         if f.get("use_ankle_toe_ap_vel", True):
-            ll += self._either_term(f, "ankle_toe_ap_vel", s, e, TO_PRIORS_V2["ankle_toe_ap_vel"],
-                                    NORM_PRIORS[("TO", "ankle_toe_ap_vel")])
+            ll += TO_PRIORS_V2["ankle_toe_ap_vel"].log_prob_array(f["ankle_toe_ap_vel"][s:e])
         return ll
 
     def _gap_events(self, ee, ep, nf, rm):

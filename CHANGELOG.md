@@ -15,11 +15,9 @@
   the development datasets).
 - BIKE: below 25 fps the kinematics are cubic-spline resampled to 200 Hz;
   events are returned with sub-frame times.
-- BIKE: the knee-angle terms (HS, TO) and the TO ankle-toe velocity term
-  use the better of the absolute prior and a per-trial normalised prior
-  ((x - P5) / (P95 - P5)), so that reduced knee flexion in video
-  kinematics and low foot velocities in very slow walking no longer delay
-  or advance events.
+- BIKE: the knee-angle terms (HS, TO) use the better of the absolute prior
+  and a per-trial normalised prior ((x - P5) / (P95 - P5)), so that the
+  reduced knee flexion of video kinematics no longer delays toe-off.
 
 ### Fixed
 - Vertical axis inferred from anatomy instead of assuming Z (Y-up
