@@ -269,7 +269,9 @@ class LarocheHipOAExtractor(BaseExtractor):
             has_cadence=has_hs,
             has_angles=True,
             has_forces=True,
-            event_source="force_plate",
+            # Kinematic events (heel/toe antero-posterior velocity, Zeni et al. 2008), not force
+            # plates (Bertaux et al. 2022, Sci Data, doi:10.1038/s41597-022-01483-3).
+            event_source="derived",
             hs_frames={'left': events['hs_left'], 'right': events['hs_right']},
             to_frames={'left': events['to_left'], 'right': events['to_right']},
         )

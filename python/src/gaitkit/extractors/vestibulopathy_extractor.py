@@ -255,7 +255,9 @@ class VestibulopathyExtractor(BaseExtractor):
             has_cadence=has_hs,
             has_angles=True,
             has_forces=True,
-            event_source="force_plate",
+            # Custom automatic algorithm, every event checked visually by an operator (Grouvel et al.
+            # 2025, Front Neurosci, doi:10.3389/fnins.2025.1624948).
+            event_source="annotated",
             hs_frames={'left': events['hs_left'], 'right': events['hs_right']},
             to_frames={'left': events['to_left'], 'right': events['to_right']},
         )

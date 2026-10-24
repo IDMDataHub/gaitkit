@@ -171,28 +171,17 @@ class CamargoExtractor(BaseExtractor):
         # ----- Build AngleFrame list ------------------------------------------
         angle_frames = self._build_angle_frames(markers_df)
 
-        # ----- Fix: TO double-counting on treadmill -------------------------
-        # In treadmill data, gcLeft/ToeOff == gcRight/ToeOff (identical signals).
-        # Combining both would double the GT count. Detect and deduplicate.
+        # ----- Fix: one toe-off column shared by both sides on the treadmill ----
+        # In treadmill data gcLeft/ToeOff == gcRight/ToeOff: the files contain ONE
+        # toe-off series (one event per stride), not one per side. The side of each
+        # toe-off is assigned from the kinematics: at toe-off the toe that is
+        # leaving the floor rises (larger vertical toe velocity). Timing is kept.
         if (len(to_left_frames) > 2 and len(to_right_frames) > 2 and
                 len(to_left_frames) == len(to_right_frames)):
-            # Check if TO events from both sides are identical (within 2 frames)
             diffs = [abs(a - b) for a, b in zip(to_left_frames, to_right_frames)]
             if max(diffs) <= 2:
-                # Identical: keep only one set, split by alternation with HS
-                all_to = sorted(set(to_left_frames))
-                # Assign L/R based on which side has the closest HS before
-                to_l_new, to_r_new = [], []
-                for tf in all_to:
-                    # Find closest preceding HS on each side
-                    dl = min([tf - h for h in hs_left_frames if h < tf], default=9999)
-                    dr = min([tf - h for h in hs_right_frames if h < tf], default=9999)
-                    if dl < dr:
-                        to_l_new.append(tf)
-                    else:
-                        to_r_new.append(tf)
-                to_left_frames = sorted(to_l_new)
-                to_right_frames = sorted(to_r_new)
+                to_left_frames, to_right_frames = self._assign_toe_off_sides(
+                    sorted(set(to_left_frames)), angle_frames)
 
         # ----- Ground truth ---------------------------------------------------
         has_hs = len(hs_left_frames) > 0 or len(hs_right_frames) > 0
@@ -268,6 +257,29 @@ class CamargoExtractor(BaseExtractor):
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _assign_toe_off_sides(to_frames, angle_frames):
+        """Side of each toe-off from the vertical toe velocity (the lifting toe)."""
+        from ..detectors.axis_utils import detect_axes
+        try:
+            _, vert = detect_axes(angle_frames)
+        except Exception:
+            vert = 1
+        def toe(side):
+            return np.array([(f.landmark_positions or {}).get(f"{side}_toe", (np.nan,) * 3)[vert]
+                             for f in angle_frames], dtype=float)
+        lz, rz = toe("left"), toe("right")
+        n = len(lz); left, right = [], []
+        for t in to_frames:
+            a, b = max(0, t - 5), min(n - 1, t + 5)
+            if b <= a:
+                continue
+            vl, vr = lz[b] - lz[a], rz[b] - rz[a]
+            if not (np.isfinite(vl) and np.isfinite(vr)):
+                continue
+            (left if vl > vr else right).append(t)
+        return sorted(left), sorted(right)
 
     @staticmethod
     def _load_mat_dataframe(filepath: Path):

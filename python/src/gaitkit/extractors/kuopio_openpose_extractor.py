@@ -11,12 +11,21 @@ The OpenPose data lives alongside the MoCap data:
 Ground truth events come from the CORRESPONDING C3D file (force plate data)
 with frame indices converted via the MoCap-to-video fps ratio.
 
+EXPERIMENTAL -- do not use for benchmarking. The dataset does not document the
+video frame rate nor the video-to-mocap synchronisation. This extractor assumes
+that video and mocap start together and last equally long, which gives
+13-17 fps; fitting the OpenPose knee angle to the marker knee angle gives about
+60 fps and a variable offset, and the clips do not reliably cover the
+force-plate steps. The reference events of this extractor are therefore not
+aligned with the video frames.
+
 OpenPose BODY_25 keypoint indices:
     0=Nose, 1=Neck, 2=RShoulder, 3=RElbow, 4=RWrist,
     5=LShoulder, 6=LElbow, 7=LWrist, 8=MidHip,
-    9=RHip, 10=RKnee, 11=RAnkle, 12=RBigToe, 13=RSmallToe, 14=RHeel,
-    15=LHip, 16=LKnee, 17=LAnkle, 18=LBigToe, 19=LSmallToe, 20=LHeel,
-    21=REye, 22=LEye, 23=REar, 24=LEar
+    9=RHip, 10=RKnee, 11=RAnkle, 12=LHip, 13=LKnee, 14=LAnkle,
+    15=REye, 16=LEye, 17=REar, 18=LEar, 19=LBigToe, 20=LSmallToe,
+    21=LHeel, 22=RBigToe, 23=RSmallToe, 24=RHeel
+    (official BODY_25 order, as in the dataset's OpenPose_to_keypoint_table.m)
 
 Coordinate convention:
     - Sagittal video: X = anterior-posterior (horizontal pixel direction)
@@ -27,7 +36,7 @@ Sagittal view note:
     In sagittal video, only the near-side joints are reliably detected.
     For l_* trials (camera from left): right-side OpenPose joints are
     the near-side (fully visible). For r_* trials: left-side joints are
-    near-side. The far-side ankle (kp17 or kp11) is often occluded.
+    near-side. The far-side ankle (kp14 or kp11) is often occluded.
     When ankle data is missing, we fall back to heel position as proxy.
 """
 
@@ -64,13 +73,13 @@ class KuopioOpenPoseExtractor(BaseExtractor):
     KP_RHIP = 9
     KP_RKNE = 10
     KP_RANK = 11
-    KP_RTOE = 12  # RBigToe
-    KP_RHEE = 14
-    KP_LHIP = 15
-    KP_LKNE = 16
-    KP_LANK = 17
-    KP_LTOE = 18  # LBigToe
-    KP_LHEE = 20
+    KP_RTOE = 22  # RBigToe
+    KP_RHEE = 24
+    KP_LHIP = 12
+    KP_LKNE = 13
+    KP_LANK = 14
+    KP_LTOE = 19  # LBigToe
+    KP_LHEE = 21
 
     # Minimum confidence to accept a keypoint
     MIN_CONFIDENCE = 0.3
@@ -326,7 +335,8 @@ class KuopioOpenPoseExtractor(BaseExtractor):
 
         events = self._get_c3d_events(c3d_path, video_fps)
 
-        warnings = []
+        warnings = ["Experimental: video frame rate and video-to-mocap synchronisation are not documented; "
+                    "the reference events are not verified to be aligned with the video frames."]
 
         n_valid = sum(1 for f in raw_frames if f is not None)
         detection_rate = n_valid / n_frames if n_frames > 0 else 0
@@ -385,10 +395,18 @@ class KuopioOpenPoseExtractor(BaseExtractor):
             left_hip_angle = right_hip_angle = 0.0
             left_ankle_angle = right_ankle_angle = 0.0
 
-            if left_hip is not None and left_knee is not None and left_ankle is not None:
-                left_knee_angle = 180 - compute_angle_from_3points(left_hip, left_knee, left_ankle)
-            if right_hip is not None and right_knee is not None and right_ankle is not None:
-                right_knee_angle = 180 - compute_angle_from_3points(right_hip, right_knee, right_ankle)
+            # coincident keypoints (e.g. ankle replaced by heel, or undetected joints) give
+            # zero-length segments: keep the angle at 0 for that frame instead of failing
+            try:
+                if left_hip is not None and left_knee is not None and left_ankle is not None:
+                    left_knee_angle = 180 - compute_angle_from_3points(left_hip, left_knee, left_ankle)
+            except ValueError:
+                pass
+            try:
+                if right_hip is not None and right_knee is not None and right_ankle is not None:
+                    right_knee_angle = 180 - compute_angle_from_3points(right_hip, right_knee, right_ankle)
+            except ValueError:
+                pass
 
             if left_hip is not None and left_knee is not None:
                 thigh_vec = left_knee - left_hip
@@ -401,10 +419,16 @@ class KuopioOpenPoseExtractor(BaseExtractor):
                 right_hip_angle = np.degrees(np.arccos(np.clip(
                     np.dot(thigh_vec, vertical) / (np.linalg.norm(thigh_vec) + 1e-10), -1, 1)))
 
-            if left_knee is not None and left_ankle is not None and left_toe is not None:
-                left_ankle_angle = compute_angle_from_3points(left_knee, left_ankle, left_toe) - 90
-            if right_knee is not None and right_ankle is not None and right_toe is not None:
-                right_ankle_angle = compute_angle_from_3points(right_knee, right_ankle, right_toe) - 90
+            try:
+                if left_knee is not None and left_ankle is not None and left_toe is not None:
+                    left_ankle_angle = compute_angle_from_3points(left_knee, left_ankle, left_toe) - 90
+            except ValueError:
+                pass
+            try:
+                if right_knee is not None and right_ankle is not None and right_toe is not None:
+                    right_ankle_angle = compute_angle_from_3points(right_knee, right_ankle, right_toe) - 90
+            except ValueError:
+                pass
 
             af = AngleFrame(
                 frame_index=frame,

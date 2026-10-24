@@ -249,7 +249,9 @@ class ParkinsonNWExtractor(BaseExtractor):
             has_cadence=has_hs,
             has_angles=True,
             has_forces=True,
-            event_source="force_plate",
+            # Detected automatically in Vicon Nexus and refined by an expert (Viglialoro et al. 2025,
+            # Sci Data, doi:10.1038/s41597-025-06209-9).
+            event_source="annotated",
             hs_frames={'left': events['hs_left'], 'right': events['hs_right']},
             to_frames={'left': events['to_left'], 'right': events['to_right']},
         )

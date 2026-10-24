@@ -300,7 +300,10 @@ class FigsharePDExtractor(BaseExtractor):
             has_to=has_to,
             has_cadence=has_hs,
             has_angles=True,
-            has_forces=True,  # Force plates available
+            has_forces=True,  # Force plates recorded, but not used for the events
+            # Distributed events were computed in Visual3D with the heel-velocity method of
+            # Zeni et al. 2008 (Shida et al. 2023, Front Neurosci, doi:10.3389/fnins.2023.992585).
+            event_source="derived",
             hs_frames={'left': events['hs_left'], 'right': events['hs_right']},
             to_frames={'left': events['to_left'], 'right': events['to_right']},
         )

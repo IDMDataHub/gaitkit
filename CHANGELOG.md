@@ -28,6 +28,22 @@
 - BIKE: missing landmark samples (None, NaN or the (0, 0, 0) code of raw
   C3D exports) are interpolated before detection; they had corrupted the
   Stage-1 limb-crossing signal.
+- Camargo extractor: the treadmill gcLeft/gcRight files share one toe-off
+  column (one event per stride); the side of each toe-off was assigned from
+  the nearest preceding heel strike, which labelled the right toe-offs left.
+  The side is now taken from the kinematics (the toe that rises at the
+  event).
+- Reference-event provenance (`GroundTruth.event_source`), checked in the
+  dataset publications: Figshare PD and Laroche Hip OA distribute
+  kinematically derived events (Zeni heel-velocity method), Parkinson NW and
+  Vestibulopathy operator-verified automatic events, and the ITW method is
+  not reported; they were labelled `force_plate`. Only Kuopio and Van der Zee
+  events are derived from the force plates (by the extractors).
+- Kuopio OpenPose extractor: BODY_25 keypoint indices corrected (left hip,
+  knee, ankle, heel and toes were read on face and foot keypoints of the
+  other order); zero-length segments no longer raise. Marked experimental:
+  the dataset documents neither the video frame rate nor the
+  video-to-mocap synchronisation.
 
 ### Performance
 - IntellEvent: ONNX sessions are created once per process and reused

@@ -273,7 +273,9 @@ class ITWExtractor(BaseExtractor):
             has_cadence=has_hs,
             has_angles=True,
             has_forces=True,
-            event_source="force_plate",
+            # Force plates recorded; the event method is not reported (Bonnefoy-Mazure et al. 2025,
+            # PLoS One, doi:10.1371/journal.pone.0331099).
+            event_source="annotated",
             hs_frames={'left': events['hs_left'], 'right': events['hs_right']},
             to_frames={'left': events['to_left'], 'right': events['to_right']},
         )
