@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +74,21 @@ class TestBike2(unittest.TestCase):
                         det = [f for f in det if vfr[0] <= f <= vfr[1]]
                         ref = [f for f in ref if vfr[0] <= f <= vfr[1]]
                     self.assertGreaterEqual(_f1(det, ref, int(0.05 * ex.fps)), minimum)
+
+    @unittest.skipIf(ezc3d is None, "ezc3d is not installed")
+    def test_zero_coded_missing_markers_are_interpolated(self):
+        ex = FukuchiExtractor(str(_C3D)).extract_file(_C3D / "fukuchi_WBDS42walkT03.c3d")
+        clean = gaitkit.detect(ex.angle_frames, fps=ex.fps, method="bike2").events
+        frames = [dataclasses.replace(f, landmark_positions=dict(f.landmark_positions)) for f in ex.angle_frames]
+        for f in frames[200:600]:
+            f.landmark_positions["right_knee"] = (0.0, 0.0, 0.0)        # raw C3D missing-marker code
+        gapped = gaitkit.detect(frames, fps=ex.fps, method="bike2").events
+        gt = ex.ground_truth
+        for typ, ref in (("HS", gt.hs_frames), ("TO", gt.to_frames)):
+            r = sorted(ref["left"] + ref["right"])
+            f_clean = _f1(sorted(clean.loc[clean.event_type == typ, "frame"].astype(int)), r, int(0.05 * ex.fps))
+            f_gap = _f1(sorted(gapped.loc[gapped.event_type == typ, "frame"].astype(int)), r, int(0.05 * ex.fps))
+            self.assertGreaterEqual(f_gap, f_clean - 0.05)
 
     @unittest.skipIf(ezc3d is None, "ezc3d is not installed")
     def test_low_fps_spline_path_returns_subframe_times(self):

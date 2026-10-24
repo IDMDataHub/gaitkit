@@ -24,7 +24,10 @@ Changed
     made heel strikes systematically early;
   - below 25 fps the angle frames are resampled to 200 Hz with cubic
     splines and the detector runs at 200 Hz; events are mapped back to the
-    original frame indices.
+    original frame indices;
+  - missing landmark samples, including the (0, 0, 0) code of raw C3D
+    exports, are filled by linear interpolation before detection (they were
+    read as positions and corrupted the Stage-1 crossings).
 
 Author: Frederic Fer (f.fer@institut-myologie.org)
 Affiliation: Myodata, Institut de Myologie, Paris, France
@@ -57,6 +60,33 @@ TO_PRIORS_V2 = {
 _ANGLE_FIELDS = ("left_hip_angle", "right_hip_angle", "left_knee_angle",
                  "right_knee_angle", "left_ankle_angle", "right_ankle_angle",
                  "trunk_angle", "pelvis_tilt")
+
+
+def _fill_landmark_gaps(angle_frames):
+    """Linear interpolation of missing landmark samples (None, NaN or the (0, 0, 0) missing-marker code) over the
+    valid samples of each landmark (nearest valid value at the ends); a landmark with fewer than two valid samples
+    is dropped."""
+    names = sorted({k for f in angle_frames for k in (f.landmark_positions or {})})
+    positions = [dict(f.landmark_positions or {}) for f in angle_frames]
+    changed = False
+    for name in names:
+        a = np.array([((f.landmark_positions or {}).get(name) or (np.nan,) * 3)[:3] for f in angle_frames], dtype=float)
+        ok = np.isfinite(a).all(axis=1) & (np.abs(a).sum(axis=1) > 1e-6)
+        if ok.all():
+            continue
+        changed = True
+        if ok.sum() < 2:
+            for d in positions:
+                d.pop(name, None)
+            continue
+        valid = np.flatnonzero(ok)
+        for k in range(3):
+            a[~ok, k] = np.interp(np.flatnonzero(~ok), valid, a[ok, k])
+        for d, v in zip(positions, a):
+            d[name] = tuple(float(c) for c in v)
+    if not changed:
+        return angle_frames
+    return [dataclasses.replace(f, landmark_positions=d) for f, d in zip(angle_frames, positions)]
 
 
 def _spline_resample(angle_frames, fps, rate):
@@ -99,6 +129,8 @@ class BIKE2Detector(BayesianBisGaitDetector):
     SPLINE_RATE = 200.0
 
     def detect_gait_events(self, angle_frames):
+        angle_frames = _fill_landmark_gaps(angle_frames)
+
         def has(name):
             return any((f.landmark_positions or {}).get(name) is not None for f in angle_frames)
         if angle_frames and not (has("left_ankle") and has("right_ankle")):
