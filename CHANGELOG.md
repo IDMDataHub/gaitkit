@@ -101,7 +101,7 @@
   events (e.g. HS, HS) on noisy input signals; new `_enforce_alternation`
   post-processing removes the lower-probability duplicate.
 
-## 1.5.1 (2026-12-24)
+## Unreleased
 
 ## 1.2.4 (2026-02-20)
 
