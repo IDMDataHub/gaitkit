@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 (2026-12-24)
 
 ### Fixed
 - Walking direction: a bystander or object tracked before the subject enters
@@ -101,7 +101,7 @@
   events (e.g. HS, HS) on noisy input signals; new `_enforce_alternation`
   post-processing removes the lower-probability duplicate.
 
-## Unreleased
+## 1.5.1 (2026-12-24)
 
 ## 1.2.4 (2026-02-20)
 

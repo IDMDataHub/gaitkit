@@ -227,7 +227,7 @@ If you use gaitkit in your research, please cite the current software release:
 @software{fer2026gaitkit,
   author  = {Fer, Fr{\'e}d{\'e}ric},
   title   = {gaitkit},
-  version = {1.5.0},
+  version = {1.5.1},
   year    = {2026},
   doi     = {10.5281/zenodo.18653109},
   url     = {https://doi.org/10.5281/zenodo.18653109}
