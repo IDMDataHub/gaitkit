@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Walking direction: a bystander or object tracked before the subject enters
+  the view, or after they leave it, could decide the direction and swap heel
+  strikes and toe offs. Only frames where the legs move now count. With BIKE
+  on 176 BioCV side-view videos, the 7 affected ones are corrected and the
+  others are unchanged, as are the 88 marker trials.
+
 ## 1.5.0 (2026-10-24)
 
 ### Changed

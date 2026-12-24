@@ -102,3 +102,43 @@ class TestAxisUtils(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _walk_with_bystander(sign, static=300, walk=200, fps=100.0):
+    """A walk (sign = direction) between two periods where a motionless
+    bystander, feet pointing the other way, is tracked instead."""
+    import numpy as np
+
+    frames = []
+    for i in range(2 * static + walk):
+        k = i - static
+        if 0 <= k < walk:
+            x, toe = 3000.0 + sign * 13.0 * k, sign * 180.0
+            swing = 300.0 * np.sin(2 * np.pi * k / fps)
+        else:
+            x, toe, swing = 1000.0, -sign * 120.0, 5.0
+        lp = {}
+        for side, s in (("left", swing), ("right", -swing)):
+            lp[f"{side}_hip"] = (x, 0.0, 900.0)
+            lp[f"{side}_ankle"] = (x + s, 0.0, 80.0)
+            lp[f"{side}_heel"] = (x + s - 40.0 * sign, 0.0, 30.0)
+            lp[f"{side}_toe"] = (x + s - 40.0 * sign + toe, 0.0, 30.0)
+        frames.append({"landmark_positions": lp})
+    return frames
+
+
+def test_static_bystander_does_not_decide_the_direction():
+    from gaitkit.detectors.axis_utils import detect_walking_direction
+
+    for sign in (1, -1):
+        assert detect_walking_direction(
+            _walk_with_bystander(sign), ap_axis=0, fps=100.0) == sign
+
+
+def test_foot_orientation_without_ankles_uses_every_frame():
+    from gaitkit.detectors.axis_utils import detect_walking_direction
+
+    frames = _walk_with_bystander(-1, static=0)
+    for f in frames:
+        del f["landmark_positions"]["left_ankle"], f["landmark_positions"]["right_ankle"]
+    assert detect_walking_direction(frames, ap_axis=0, fps=100.0) == -1

@@ -12,7 +12,7 @@ License: MIT
 """
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, uniform_filter1d
 from scipy.signal import find_peaks
 
 
@@ -222,18 +222,53 @@ def _direction_score_acceleration(angle_frames, ap_axis, direction, fps,
     return score / max(count, 1)
 
 
-def _direction_from_foot_orientation(angle_frames, ap_axis, min_offset_mm=20.0):
+def _stepping_frames(angle_frames, ap_axis, fps):
+    """Boolean mask of the frames where the legs are moving.
+
+    In video recordings a pose model may lock on a bystander or an object
+    before the subject enters the view, or after they leave it.  Those static
+    frames can outnumber the walk.  A frame is kept when the spread of the
+    left-right ankle separation, over about one second, reaches 30 % of its
+    highest level (valid on treadmills too).  All frames are kept when the
+    ankles are missing or too few frames qualify.
+    """
+    n = len(angle_frames)
+    everything = np.ones(n, dtype=bool)
+    window = max(5, int(fps or 100.0) | 1)
+    sep = np.full(n, np.nan)
+    for i, af in enumerate(angle_frames):
+        lp = _landmark_positions(af) or {}
+        la, ra = lp.get("left_ankle"), lp.get("right_ankle")
+        if la is None or ra is None:
+            continue
+        if tuple(la) == (0.0, 0.0, 0.0) or tuple(ra) == (0.0, 0.0, 0.0):
+            continue
+        if _plausible(la) and _plausible(ra):
+            sep[i] = la[ap_axis] - ra[ap_axis]
+    ok = np.isfinite(sep)
+    if ok.sum() <= window:
+        return everything
+    x = np.interp(np.arange(n), np.where(ok)[0], sep[ok])
+    mean = uniform_filter1d(x, window)
+    spread = np.sqrt(np.maximum(uniform_filter1d(x * x, window) - mean ** 2, 0))
+    stepping = ok & (spread > 0.3 * np.percentile(spread, 95))
+    return stepping if stepping.sum() >= window // 2 else everything
+
+
+def _direction_from_foot_orientation(angle_frames, ap_axis, min_offset_mm=20.0,
+                                     fps=None):
     """Walking direction from the heel-to-toe vector along the AP axis.
 
     Returns +1 / -1 when both feet agree and the median heel-to-toe offset
     exceeds ``min_offset_mm``; None when heel/toe markers are missing or the
-    cue is ambiguous.
+    cue is ambiguous.  Only frames where the legs move count.
     """
+    stepping = _stepping_frames(angle_frames, ap_axis, fps)
     signs = []
     for side in ("left", "right"):
         diffs = []
-        for af in angle_frames:
-            lp = _landmark_positions(af)
+        for af, used in zip(angle_frames, stepping):
+            lp = _landmark_positions(af) if used else None
             if not lp:
                 continue
             heel = lp.get(f"{side}_heel")
@@ -302,7 +337,7 @@ def detect_walking_direction(angle_frames, ap_axis=None, fps=None):
 
     # --- Strategy 0: Foot orientation (overground and treadmill) ---
     # The toe lies in front of the heel in the walking direction.
-    foot_sign = _direction_from_foot_orientation(angle_frames, ap_axis)
+    foot_sign = _direction_from_foot_orientation(angle_frames, ap_axis, fps=fps)
     if foot_sign is not None:
         return foot_sign
 
